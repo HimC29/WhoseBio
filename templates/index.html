@@ -109,7 +109,7 @@
         <div class="result" id="result" role="status" aria-live="polite" hidden>
           <div class="result-copy">
             <p class="result-line" id="resultLine"></p>
-            <p class="next-puzzle">next puzzle at 08:00 MYT</p>
+            <p class="next-puzzle">next puzzle at {{ reset_label }}</p>
           </div>
           <button class="btn btn-primary" id="copyBtn" type="button">Copy</button>
         </div>
@@ -130,7 +130,7 @@
           <li>Read the bio. Guess whose it is.</li>
           <li>You get five guesses. Pick a name from the list.</li>
           <li>Every miss uncovers another part of the profile: niche, followers, first letter, verified.</li>
-          <li>A new bio lands every day at 08:00 MYT.</li>
+          <li>A new bio lands every day at {{ reset_label }}.</li>
         </ol>
         <form method="dialog" class="sheet-actions">
           <button class="btn btn-primary" value="close">Close</button>

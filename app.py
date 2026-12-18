@@ -47,6 +47,8 @@ MAX_ATTEMPTS = 5
 LAUNCH_DATE = _env_launch_date()
 # Public origin used for canonical and social preview URLs.
 SITE_URL = _env_site_url()
+# The puzzle flips at midnight UTC (puzzle_number uses the UTC date).
+RESET_LABEL = "00:00 UTC"
 
 # Hint order: index 0 is shown after wrong attempt 1, and so on.
 HINT_ORDER = ["niche", "follower_range", "first_letter", "verified"]
@@ -260,7 +262,7 @@ def add_response_headers(response):
 @app.get("/")
 def index():
     site_url = SITE_URL or request.url_root.rstrip("/")
-    return render_template("index.html", site_url=site_url)
+    return render_template("index.html", site_url=site_url, reset_label=RESET_LABEL)
 
 
 @app.get("/favicon.ico")
