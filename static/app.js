@@ -47,6 +47,7 @@
     busy: false,
     loading: true,
     failed: false,
+    prelaunch: false,
     closed: false,
     selected: null,
     filtered: [],
@@ -215,9 +216,9 @@
     renderAttempts();
     renderResult();
 
-    el.form.hidden = over || state.failed;
+    el.form.hidden = over || state.failed || state.prelaunch;
     el.loadError.hidden = !state.failed;
-    el.statusRow.hidden = state.failed;
+    el.statusRow.hidden = state.failed || state.prelaunch;
     el.status.hidden = over;
     el.result.hidden = !over;
     el.puzzleBadge.hidden = state.puzzle === null;
@@ -309,6 +310,19 @@
     return data;
   }
 
+  function launchMessage(launchDate) {
+    const start = new Date(`${launchDate}T00:00:00Z`);
+    if (Number.isNaN(start.getTime())) return "The first puzzle starts soon.";
+    const when = new Intl.DateTimeFormat(undefined, {
+      month: "short",
+      day: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+      timeZoneName: "short",
+    }).format(start);
+    return `The first puzzle starts ${when}.`;
+  }
+
   async function init() {
     state.loading = true;
     state.failed = false;
@@ -320,10 +334,19 @@
         requestJSON("/api/creators"),
       ]);
 
+      state.creators = Array.isArray(creators) ? creators : [];
+
+      if (daily.prelaunch) {
+        state.prelaunch = true;
+        state.loading = false;
+        el.bio.textContent = launchMessage(daily.launch_date);
+        render();
+        return;
+      }
+
       state.puzzle = daily.puzzle;
       state.bio = daily.bio;
       state.maxAttempts = daily.max_attempts || 5;
-      state.creators = Array.isArray(creators) ? creators : [];
 
       el.puzzleNumber.textContent = String(daily.puzzle);
       el.bio.textContent = daily.bio;

@@ -18,6 +18,10 @@ A daily guessing game: the player sees a creator's bio and tries to guess whose 
 
 Puzzle number = days since the launch date + 1.
 
+Before launch (puzzle number < 1) no creator is chosen or marked used.
+`/api/daily` returns `{"prelaunch": true, "launch_date": "YYYY-MM-DD"}` and
+guesses are rejected with `503 no puzzle available`.
+
 ---
 
 ## GET /api/daily

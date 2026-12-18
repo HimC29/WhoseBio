@@ -74,7 +74,9 @@ WHOSEBIO_LOG_LEVEL=info
 ```
 
 Set `WHOSEBIO_LAUNCH_DATE` to the UTC date you first go live so that day is
-puzzle #1. If you change it later, day-to-day numbering shifts.
+puzzle #1. If you change it later, day-to-day numbering shifts. Before that
+date the site shows a pre-launch message and does not pick a creator, so it
+is safe to open early.
 
 Set `WHOSEBIO_SITE_URL` to the public HTTPS origin (no trailing slash). It is
 used to build the canonical link and absolute Open Graph/Twitter image URLs

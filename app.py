@@ -73,11 +73,19 @@ def puzzle_number():
     return (today_utc - LAUNCH_DATE).days + 1
 
 
+def has_launched():
+    return puzzle_number() >= 1
+
+
 def get_daily_creator():
     """Return today's creator, picking one atomically on first request.
 
-    Returns None when there is no approved creator at all.
+    Returns None when there is no approved creator at all, or before the
+    launch date so no creator is consumed early.
     """
+    if not has_launched():
+        return None
+
     today = datetime.now(timezone.utc).date().isoformat()
 
     # Fast path: reuse the cached pick if the database still agrees.
@@ -279,6 +287,8 @@ def healthz():
 
 @app.get("/api/daily")
 def daily():
+    if not has_launched():
+        return jsonify({"prelaunch": True, "launch_date": LAUNCH_DATE.isoformat()})
     creator = get_daily_creator()
     if creator is None:
         return error("no puzzle available", 503)
