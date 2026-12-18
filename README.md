@@ -37,7 +37,8 @@ Flask and SQLite on the server, plain HTML/CSS/JS in the browser.
 
 | Folder                | What's in it                                                              |
 | --------------------- | ------------------------------------------------------------------------- |
-| `app.py`              | The Flask app: daily creator pick, hints, guess API, security headers      |
+| `app.py`              | WSGI entrypoint: builds the app for `gunicorn app:app` or `python app.py`  |
+| `whosebio/`           | The Flask package: factory, settings, database, daily pick, hints, API, pages, security headers |
 | `templates/` + `static/` | The single-page game UI, styles, icons, and social preview             |
 | `data/`               | Creator roster (CSV), loader, optional TikTok scraper, local SQLite DB     |
 | `docs/`               | API, content, and deployment notes                                         |

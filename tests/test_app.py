@@ -7,28 +7,26 @@ Run from the repo root with:
 pytest also collects these tests if it is installed.
 """
 
-import importlib
-import os
 import sqlite3
 import sys
 import tempfile
 import unittest
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "data"))
 
-# Configure the app before importing it: app.py reads the environment at import.
-_TMP = tempfile.TemporaryDirectory()
-DB_PATH = Path(_TMP.name) / "test.db"
-os.environ["WHOSEBIO_DB"] = str(DB_PATH)
-os.environ["WHOSEBIO_LAUNCH_DATE"] = "2020-01-01"
-
 from load_creators import SCHEMA  # noqa: E402
 
-import app as app_module  # noqa: E402
+from whosebio import create_app  # noqa: E402
+from whosebio.config import MAX_ATTEMPTS, Settings  # noqa: E402
+from whosebio.hints import follower_range, make_hint  # noqa: E402
+
+_TMP = tempfile.TemporaryDirectory()
+DB_PATH = Path(_TMP.name) / "test.db"
+LAUNCH_DATE = date(2020, 1, 1)
 
 # handle, display_name, bio, follower_count, verified, niche, aliases, approved
 CREATORS = [
@@ -69,8 +67,13 @@ class WhoseBioTestCase(unittest.TestCase):
             conn.commit()
         finally:
             conn.close()
-        app_module._daily_cache = {"date": None, "creator_id": None}
-        self.client = app_module.app.test_client()
+        self.app = self.make_app()
+        self.client = self.app.test_client()
+        self.picker = self.app.extensions["daily"]
+
+    def make_app(self, launch_date=LAUNCH_DATE):
+        settings = Settings(db_path=DB_PATH, launch_date=launch_date)
+        return create_app(settings)
 
     def creator_id(self, handle):
         conn = sqlite3.connect(DB_PATH)
@@ -96,11 +99,7 @@ class WhoseBioTestCase(unittest.TestCase):
 
     def daily_answer(self):
         self.client.get("/api/daily")
-        return app_module.get_daily_creator()
-
-    def reload_with_launch_date(self, value):
-        os.environ["WHOSEBIO_LAUNCH_DATE"] = value
-        importlib.reload(app_module)
+        return self.picker.get_daily_creator()
 
     # Pages and basic API
 
@@ -113,24 +112,24 @@ class WhoseBioTestCase(unittest.TestCase):
         self.assertEqual(health.get_json(), {"ok": True})
 
     def test_puzzle_number(self):
-        expected = (datetime.now(UTC).date() - app_module.LAUNCH_DATE).days + 1
-        self.assertEqual(app_module.puzzle_number(), expected)
-        self.assertTrue(app_module.has_launched())
+        expected = (datetime.now(UTC).date() - LAUNCH_DATE).days + 1
+        self.assertEqual(self.picker.puzzle_number(), expected)
+        self.assertTrue(self.picker.has_launched())
 
     def test_daily_hides_the_answer(self):
         data = self.client.get("/api/daily").get_json()
         self.assertIn("bio", data)
-        self.assertEqual(data["max_attempts"], app_module.MAX_ATTEMPTS)
+        self.assertEqual(data["max_attempts"], MAX_ATTEMPTS)
         self.assertNotIn("name", data)
         self.assertNotIn("handle", data)
         self.assertNotIn("answer", data)
 
     def test_daily_pick_is_stable_and_marked_used(self):
         first = self.client.get("/api/daily").get_json()
-        answer = app_module.get_daily_creator()
+        answer = self.picker.get_daily_creator()
 
         # Drop the cache: the database must return the same creator.
-        app_module._daily_cache = {"date": None, "creator_id": None}
+        self.picker.reset_cache()
         second = self.client.get("/api/daily").get_json()
 
         self.assertEqual(first["bio"], second["bio"])
@@ -154,7 +153,7 @@ class WhoseBioTestCase(unittest.TestCase):
     # Guessing
 
     def test_guess_validation(self):
-        puzzle = app_module.puzzle_number()
+        puzzle = self.picker.puzzle_number()
         cid = self.creator_id("alpha")
         bad_bodies = [
             {},
@@ -163,7 +162,7 @@ class WhoseBioTestCase(unittest.TestCase):
             {
                 "puzzle": puzzle,
                 "creator_id": cid,
-                "attempt": app_module.MAX_ATTEMPTS + 1,
+                "attempt": MAX_ATTEMPTS + 1,
             },
             {"puzzle": str(puzzle), "creator_id": cid, "attempt": 1},
             {"puzzle": puzzle, "creator_id": True, "attempt": 1},
@@ -178,7 +177,7 @@ class WhoseBioTestCase(unittest.TestCase):
         unknown_puzzle = self.client.post(
             "/api/guess",
             json={
-                "puzzle": app_module.puzzle_number() + 1,
+                "puzzle": self.picker.puzzle_number() + 1,
                 "creator_id": cid,
                 "attempt": 1,
             },
@@ -188,7 +187,7 @@ class WhoseBioTestCase(unittest.TestCase):
         unknown_creator = self.client.post(
             "/api/guess",
             json={
-                "puzzle": app_module.puzzle_number(),
+                "puzzle": self.picker.puzzle_number(),
                 "creator_id": 999_999,
                 "attempt": 1,
             },
@@ -205,7 +204,7 @@ class WhoseBioTestCase(unittest.TestCase):
                 data = self.client.post(
                     "/api/guess",
                     json={
-                        "puzzle": app_module.puzzle_number(),
+                        "puzzle": self.picker.puzzle_number(),
                         "creator_id": wrong,
                         "attempt": attempt,
                     },
@@ -217,9 +216,9 @@ class WhoseBioTestCase(unittest.TestCase):
         final = self.client.post(
             "/api/guess",
             json={
-                "puzzle": app_module.puzzle_number(),
+                "puzzle": self.picker.puzzle_number(),
                 "creator_id": wrong,
-                "attempt": app_module.MAX_ATTEMPTS,
+                "attempt": MAX_ATTEMPTS,
             },
         ).get_json()
         self.assertFalse(final["correct"])
@@ -231,7 +230,7 @@ class WhoseBioTestCase(unittest.TestCase):
         data = self.client.post(
             "/api/guess",
             json={
-                "puzzle": app_module.puzzle_number(),
+                "puzzle": self.picker.puzzle_number(),
                 "creator_id": answer["id"],
                 "attempt": 1,
             },
@@ -250,7 +249,7 @@ class WhoseBioTestCase(unittest.TestCase):
             conn.commit()
         finally:
             conn.close()
-        self.assertIsNone(app_module.get_daily_creator())
+        self.assertIsNone(self.picker.get_daily_creator())
         self.assertEqual(self.client.get("/api/daily").status_code, 503)
 
     def test_new_cycle_skips_the_most_recent_creator(self):
@@ -266,7 +265,7 @@ class WhoseBioTestCase(unittest.TestCase):
         finally:
             conn.close()
 
-        picked = app_module.get_daily_creator()
+        picked = self.picker.get_daily_creator()
         self.assertIsNotNone(picked)
         self.assertNotEqual(picked["id"], ids[-1])
 
@@ -280,33 +279,29 @@ class WhoseBioTestCase(unittest.TestCase):
         self.assertEqual([row[0] for row in used], [picked["id"]])
 
     def test_prelaunch_and_guess_rejection(self):
-        self.reload_with_launch_date("2999-01-01")
-        try:
-            client = app_module.app.test_client()
-            data = client.get("/api/daily").get_json()
-            self.assertTrue(data["prelaunch"])
-            self.assertEqual(data["launch_date"], "2999-01-01")
+        client = self.make_app(launch_date=date(2999, 1, 1)).test_client()
+        data = client.get("/api/daily").get_json()
+        self.assertTrue(data["prelaunch"])
+        self.assertEqual(data["launch_date"], "2999-01-01")
 
-            response = client.post(
-                "/api/guess",
-                json={
-                    "puzzle": 1,
-                    "creator_id": self.creator_id("alpha"),
-                    "attempt": 1,
-                },
-            )
-            self.assertEqual(response.status_code, 503)
-        finally:
-            self.reload_with_launch_date("2020-01-01")
+        response = client.post(
+            "/api/guess",
+            json={
+                "puzzle": 1,
+                "creator_id": self.creator_id("alpha"),
+                "attempt": 1,
+            },
+        )
+        self.assertEqual(response.status_code, 503)
 
     # Hint helpers
 
     def test_follower_range(self):
-        self.assertEqual(app_module.follower_range(None), "unknown")
-        self.assertEqual(app_module.follower_range(999_999), "Under 1M")
-        self.assertEqual(app_module.follower_range(1_000_000), "1M-10M")
-        self.assertEqual(app_module.follower_range(10_000_000), "10M-100M")
-        self.assertEqual(app_module.follower_range(100_000_000), "100M+")
+        self.assertEqual(follower_range(None), "unknown")
+        self.assertEqual(follower_range(999_999), "Under 1M")
+        self.assertEqual(follower_range(1_000_000), "1M-10M")
+        self.assertEqual(follower_range(10_000_000), "10M-100M")
+        self.assertEqual(follower_range(100_000_000), "100M+")
 
     def test_make_hint(self):
         creator = {
@@ -315,18 +310,16 @@ class WhoseBioTestCase(unittest.TestCase):
             "display_name": "zoe",
             "verified": 0,
         }
+        self.assertEqual(make_hint(creator, 1), {"type": "niche", "value": "comedy"})
         self.assertEqual(
-            app_module.make_hint(creator, 1), {"type": "niche", "value": "comedy"}
-        )
-        self.assertEqual(
-            app_module.make_hint(creator, 2),
+            make_hint(creator, 2),
             {"type": "follower_range", "value": "Under 1M"},
         )
         self.assertEqual(
-            app_module.make_hint(creator, 3), {"type": "first_letter", "value": "Z"}
+            make_hint(creator, 3), {"type": "first_letter", "value": "Z"}
         )
         self.assertEqual(
-            app_module.make_hint(creator, 4), {"type": "verified", "value": False}
+            make_hint(creator, 4), {"type": "verified", "value": False}
         )
 
 
