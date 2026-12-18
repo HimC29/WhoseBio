@@ -21,6 +21,7 @@ All settings are read from the environment at startup.
 | ----------------------------- | --------------------------- | -------------------------------------------------- |
 | `WHOSEBIO_DB`                 | `data/whosebio.db` in repo  | Use an absolute path on a persistent disk           |
 | `WHOSEBIO_LAUNCH_DATE`        | `2026-12-18`                | UTC date for puzzle #1, `YYYY-MM-DD`                |
+| `WHOSEBIO_SITE_URL`           | request origin              | Public `https://` origin for preview and canonical URLs |
 | `WHOSEBIO_BIND`               | `127.0.0.1:8000`            | Gunicorn listen address                             |
 | `WEB_CONCURRENCY`             | `2`                         | Gunicorn worker processes                           |
 | `WHOSEBIO_LOG_LEVEL`          | `info`                      | Gunicorn log level                                  |
@@ -66,6 +67,7 @@ Create `/etc/whosebio.env`, owned by root with mode `640`:
 ```ini
 WHOSEBIO_DB=/var/lib/whosebio/whosebio.db
 WHOSEBIO_LAUNCH_DATE=2026-12-18
+WHOSEBIO_SITE_URL=https://whosebio.example.com
 WHOSEBIO_BIND=127.0.0.1:8000
 WEB_CONCURRENCY=2
 WHOSEBIO_LOG_LEVEL=info
@@ -73,6 +75,13 @@ WHOSEBIO_LOG_LEVEL=info
 
 Set `WHOSEBIO_LAUNCH_DATE` to the UTC date you first go live so that day is
 puzzle #1. If you change it later, day-to-day numbering shifts.
+
+Set `WHOSEBIO_SITE_URL` to the public HTTPS origin (no trailing slash). It is
+used to build the canonical link and absolute Open Graph/Twitter image URLs
+so link previews work. After deploying, check the page source for absolute
+`og:image` and `twitter:image` URLs and confirm the favicon is reachable at
+`/favicon.ico` and `/static/favicon-48x48.png`; Google Search picks up the
+title, description, and favicon from these HTML links on its next crawl.
 
 ## 4. Run with gunicorn
 

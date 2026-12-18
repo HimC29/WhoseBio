@@ -33,10 +33,17 @@ def _env_launch_date():
         ) from None
 
 
+def _env_site_url():
+    raw = os.environ.get("WHOSEBIO_SITE_URL", "").strip()
+    return raw.rstrip("/") if raw else ""
+
+
 DB_PATH = _env_db_path()
 MAX_ATTEMPTS = 5
 # Puzzle #1 falls on this date (UTC). Override with WHOSEBIO_LAUNCH_DATE.
 LAUNCH_DATE = _env_launch_date()
+# Public origin used for canonical and social preview URLs.
+SITE_URL = _env_site_url()
 
 # Hint order: index 0 is shown after wrong attempt 1, and so on.
 HINT_ORDER = ["niche", "follower_range", "first_letter", "verified"]
@@ -209,7 +216,13 @@ def handle_unexpected_error(exc):
 
 @app.get("/")
 def index():
-    return render_template("index.html")
+    site_url = SITE_URL or request.url_root.rstrip("/")
+    return render_template("index.html", site_url=site_url)
+
+
+@app.get("/favicon.ico")
+def favicon():
+    return app.send_static_file("favicon.ico")
 
 
 @app.get("/healthz")

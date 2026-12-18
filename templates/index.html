@@ -5,9 +5,29 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#3A46E8" />
     <meta name="description" content="One TikTok bio a day. Five guesses. Whose is it?" />
-    <title>WhoseBio</title>
+    <title>WhoseBio — Daily TikTok bio guessing game</title>
+    <link rel="canonical" href="{{ site_url }}/" />
 
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23101018'/%3E%3Ctext x='32' y='44' font-family='Arial,sans-serif' font-size='36' font-weight='bold' text-anchor='middle' fill='%23D4F24C'%3E%3F%3C/text%3E%3C/svg%3E" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml" />
+    <link rel="icon" href="{{ url_for('static', filename='favicon-48x48.png') }}" sizes="48x48" type="image/png" />
+    <link rel="apple-touch-icon" href="{{ url_for('static', filename='apple-touch-icon.png') }}" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="WhoseBio" />
+    <meta property="og:title" content="WhoseBio — Daily TikTok bio guessing game" />
+    <meta property="og:description" content="One TikTok bio a day. Five guesses. Whose is it?" />
+    <meta property="og:url" content="{{ site_url }}/" />
+    <meta property="og:image" content="{{ site_url }}{{ url_for('static', filename='og-image.png') }}" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="WhoseBio — one TikTok bio a day. Five guesses. Whose is it?" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="WhoseBio — Daily TikTok bio guessing game" />
+    <meta name="twitter:description" content="One TikTok bio a day. Five guesses. Whose is it?" />
+    <meta name="twitter:image" content="{{ site_url }}{{ url_for('static', filename='og-image.png') }}" />
+    <meta name="twitter:image:alt" content="WhoseBio — one TikTok bio a day. Five guesses. Whose is it?" />
 
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
