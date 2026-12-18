@@ -1,0 +1,8 @@
+__pycache__/
+.venv/
+venv/
+
+data/hand_picked_data.txt
+*.db
+
+.ruff_cache
