@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#3A46E8" />
+    <meta name="description" content="One TikTok bio a day. Five guesses. Whose is it?" />
+    <title>WhoseBio</title>
+
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23101018'/%3E%3Ctext x='32' y='44' font-family='Arial,sans-serif' font-size='36' font-weight='bold' text-anchor='middle' fill='%23D4F24C'%3E%3F%3C/text%3E%3C/svg%3E" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Newsreader:ital,opsz,wght@0,6..72,400;1,6..72,400&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+  </head>
+  <body>
+    <div class="page">
+      <header class="masthead">
+        <a class="wordmark" href="/">WhoseBio</a>
+        <span class="puzzle-badge" id="puzzleBadge" hidden>№&nbsp;<span id="puzzleNumber">—</span></span>
+      </header>
+
+      <main class="stage">
+        <section class="card" id="card" aria-label="Today's bio">
+          <span class="stamp" id="stamp" hidden></span>
+
+          <div class="profile-head">
+            <div class="avatar" id="avatar" aria-hidden="true">
+              <span id="avatarMark">?</span>
+            </div>
+            <div class="identity">
+              <div class="name-row">
+                <span class="name" id="name"><span class="redact redact-name"></span></span>
+                <span class="verified" id="verified" hidden aria-label="Verified account">✓</span>
+              </div>
+              <span class="handle" id="handle"><span class="redact redact-handle"></span></span>
+            </div>
+          </div>
+
+          <p class="bio" id="bio">Loading today's bio…</p>
+
+          <div class="meta-row">
+            <div class="stat">
+              <span class="stat-value" id="followers"><span class="redact redact-followers"></span></span>
+              <span class="stat-label">followers</span>
+            </div>
+            <span class="redact redact-niche" id="niche"></span>
+          </div>
+        </section>
+
+        <div class="load-error" id="loadError" hidden>
+          <p>Couldn't load today's bio.</p>
+          <button class="btn btn-primary" id="retryBtn" type="button">Try again</button>
+        </div>
+
+        <form class="guess" id="guessForm" autocomplete="off" novalidate>
+          <div class="field" id="field">
+            <label class="sr-only" for="guessInput">Creator name</label>
+            <input
+              id="guessInput"
+              type="text"
+              placeholder="Type a creator's name"
+              maxlength="60"
+              spellcheck="false"
+              autocomplete="off"
+              enterkeyhint="go"
+              role="combobox"
+              aria-autocomplete="list"
+              aria-expanded="false"
+              aria-controls="guessList"
+              disabled
+            />
+            <ul class="suggestions" id="guessList" role="listbox" aria-label="Matching creators" hidden></ul>
+          </div>
+          <button class="btn btn-primary" id="guessBtn" type="submit" disabled>Guess</button>
+        </form>
+
+        <div class="status-row" id="statusRow">
+          <div class="attempts" id="attempts" role="img" aria-label="0 of 5 guesses used">
+            <span class="pip"></span>
+            <span class="pip"></span>
+            <span class="pip"></span>
+            <span class="pip"></span>
+            <span class="pip"></span>
+          </div>
+          <p class="status" id="status" role="status" aria-live="polite">
+            Five guesses. Every miss uncovers a little more.
+          </p>
+        </div>
+
+        <div class="result" id="result" role="status" aria-live="polite" hidden>
+          <div class="result-copy">
+            <p class="result-line" id="resultLine"></p>
+            <p class="next-puzzle">next puzzle at 08:00 MYT</p>
+          </div>
+          <button class="btn btn-primary" id="copyBtn" type="button">Copy</button>
+        </div>
+
+        <footer class="footer">
+          <button class="link" id="howBtn" type="button">How to play</button>
+        </footer>
+      </main>
+    </div>
+
+    <dialog class="sheet" id="howDialog" aria-labelledby="howTitle">
+      <div class="sheet-inner">
+        <div class="sheet-head">
+          <span class="sheet-mark" aria-hidden="true">?</span>
+          <h2 id="howTitle">How to play</h2>
+        </div>
+        <ol class="rules">
+          <li>Read the bio. Guess whose it is.</li>
+          <li>You get five guesses. Pick a name from the list.</li>
+          <li>Every miss uncovers another part of the profile: niche, followers, first letter, verified.</li>
+          <li>A new bio lands every day at 08:00 MYT.</li>
+        </ol>
+        <form method="dialog" class="sheet-actions">
+          <button class="btn btn-primary" value="close">Close</button>
+        </form>
+      </div>
+    </dialog>
+
+    <div class="confetti" id="confetti" aria-hidden="true"></div>
+
+    <noscript>
+      <p class="noscript">WhoseBio needs JavaScript to play.</p>
+    </noscript>
+
+    <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+  </body>
+</html>
