@@ -24,6 +24,7 @@
     attempts: document.getElementById("attempts"),
     result: document.getElementById("result"),
     resultLine: document.getElementById("resultLine"),
+    reportLink: document.getElementById("reportLink"),
     copyBtn: document.getElementById("copyBtn"),
     loadError: document.getElementById("loadError"),
     retryBtn: document.getElementById("retryBtn"),
@@ -373,6 +374,7 @@
 
       el.puzzleNumber.textContent = String(daily.puzzle);
       el.bio.textContent = daily.bio;
+      el.reportLink.href = `/report?puzzle=${daily.puzzle}&from=result`;
       document.title = `WhoseBio #${daily.puzzle}`;
 
       restore();

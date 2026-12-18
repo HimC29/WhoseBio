@@ -1,7 +1,7 @@
 """Environment-driven settings and game constants."""
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
 
@@ -23,6 +23,7 @@ class Settings:
     db_path: Path = DEFAULT_DB_PATH
     launch_date: date = DEFAULT_LAUNCH_DATE
     site_url: str = ""
+    admin_token: str = field(default="", repr=False)
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -30,6 +31,7 @@ class Settings:
             db_path=_env_db_path(),
             launch_date=_env_launch_date(),
             site_url=_env_site_url(),
+            admin_token=_env_admin_token(),
         )
 
 
@@ -56,3 +58,7 @@ def _env_launch_date() -> date:
 def _env_site_url() -> str:
     raw = os.environ.get("WHOSEBIO_SITE_URL", "").strip()
     return raw.rstrip("/") if raw else ""
+
+
+def _env_admin_token() -> str:
+    return os.environ.get("WHOSEBIO_ADMIN_TOKEN", "").strip()

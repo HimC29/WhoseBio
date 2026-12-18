@@ -51,6 +51,7 @@ WHOSEBIO_LAUNCH_DATE=2026-12-19
 WHOSEBIO_BIND=127.0.0.1:8002
 WEB_CONCURRENCY=2
 WHOSEBIO_LOG_LEVEL=info
+WHOSEBIO_ADMIN_TOKEN=replace-with-a-long-random-token
 ```
 
 ```bash
@@ -66,6 +67,9 @@ sudo chmod 640 /etc/whosebio.env
   `sudo ss -ltnp | grep ':8002'`.
 - `WHOSEBIO_FORWARDED_ALLOW_IPS` defaults to `127.0.0.1`, trusting forwarded
   headers only from the local tunnel.
+- `WHOSEBIO_ADMIN_TOKEN` protects `/admin/reports` (HTTP Basic, password only).
+  Generate one with `python -c "import secrets; print(secrets.token_urlsafe(32))"`.
+  If it is unset, the admin view always returns `401`.
 
 The app fails at startup if `WHOSEBIO_LAUNCH_DATE` is not a valid ISO date.
 

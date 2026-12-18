@@ -30,6 +30,7 @@ Play it at **[whosebio.himc29.dev](https://whosebio.himc29.dev)**. Free, no acco
 - **Progress that sticks** — your game is saved in the browser, so a refresh mid-round picks up where you left off.
 - **Spoiler-free sharing** — the copied result is just the puzzle number and an emoji grid.
 - **No sign-up, no tracking** — no accounts, no cookies, no server-side player state. Just the daily puzzle.
+- **Bug reports and suggestions** — a small report form with an optional email, only if you want a reply.
 
 ## Under the hood
 

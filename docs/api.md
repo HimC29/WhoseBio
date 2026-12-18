@@ -122,6 +122,44 @@ Follower range is calculated from `follower_count` in the database, not stored.
 
 ---
 
+## Web pages and reports
+
+### GET /report
+
+The bug report and suggestion form. Optional query parameters `puzzle` and
+`from` are carried into hidden fields so a report can say which puzzle and
+screen it came from.
+
+### POST /report
+
+Form-encoded, not JSON. Fields:
+
+| Field     | Meaning                                                        |
+| --------- | -------------------------------------------------------------- |
+| `kind`    | `bug`, `suggestion` or `other`                                  |
+| `message` | Required, at most 2000 characters                              |
+| `email`   | Optional contact address, at most 254 characters                |
+| `t`       | Hidden render timestamp, used to reject instant bot submits     |
+| `puzzle`  | Hidden puzzle number, stored as context                        |
+| `from`    | Hidden source (`result`, `footer` or `report`), stored as context |
+| `website` | Honeypot; anything here gets a success page and is discarded    |
+
+A stored report redirects to `/report?sent=1`. Invalid input re-renders the
+form with `400`. More than three submissions per ten minutes from one IP
+returns `429`.
+
+Reports are stored in the `reports` table **without the sender's IP address**.
+An email, if given, is only used to reply and is deleted with the report.
+Reports are pruned after 90 days.
+
+### GET /admin/reports
+
+HTTP Basic auth: the password is `WHOSEBIO_ADMIN_TOKEN` (the username is
+ignored). Read-only list of the latest 200 reports. Returns `401` when the
+token is unset or wrong.
+
+---
+
 ## Errors
 
 Errors return JSON: `{ "error": "message" }`

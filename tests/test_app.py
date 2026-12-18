@@ -7,9 +7,11 @@ Run from the repo root with:
 pytest also collects these tests if it is installed.
 """
 
+import base64
 import sqlite3
 import sys
 import tempfile
+import time
 import unittest
 from datetime import UTC, date, datetime
 from pathlib import Path
@@ -23,6 +25,7 @@ from load_creators import SCHEMA  # noqa: E402
 from whosebio import create_app  # noqa: E402
 from whosebio.config import MAX_ATTEMPTS, Settings  # noqa: E402
 from whosebio.hints import follower_range, make_hint  # noqa: E402
+from whosebio.reports import reset_rate_limit  # noqa: E402
 
 _TMP = tempfile.TemporaryDirectory()
 DB_PATH = Path(_TMP.name) / "test.db"
@@ -64,15 +67,19 @@ class WhoseBioTestCase(unittest.TestCase):
             conn.execute("UPDATE creators SET used_on = NULL")
             conn.execute("UPDATE creators SET approved = 1 WHERE handle != 'hidden'")
             conn.execute("UPDATE creators SET approved = 0 WHERE handle = 'hidden'")
+            conn.execute("DROP TABLE IF EXISTS reports")
             conn.commit()
         finally:
             conn.close()
+        reset_rate_limit()
         self.app = self.make_app()
         self.client = self.app.test_client()
         self.picker = self.app.extensions["daily"]
 
-    def make_app(self, launch_date=LAUNCH_DATE):
-        settings = Settings(db_path=DB_PATH, launch_date=launch_date)
+    def make_app(self, launch_date=LAUNCH_DATE, admin_token="secret"):
+        settings = Settings(
+            db_path=DB_PATH, launch_date=launch_date, admin_token=admin_token
+        )
         return create_app(settings)
 
     def creator_id(self, handle):
@@ -100,6 +107,34 @@ class WhoseBioTestCase(unittest.TestCase):
     def daily_answer(self):
         self.client.get("/api/daily")
         return self.picker.get_daily_creator()
+
+    @staticmethod
+    def basic_auth(password, username="admin"):
+        raw = f"{username}:{password}".encode()
+        return "Basic " + base64.b64encode(raw).decode()
+
+    def report_data(self, **overrides):
+        data = {
+            "kind": "bug",
+            "message": "The share button does nothing.",
+            "email": "",
+            "t": str(int(time.time()) - 5),
+            "website": "",
+            "puzzle": "12",
+            "from": "result",
+        }
+        data.update(overrides)
+        return data
+
+    def report_rows(self):
+        conn = sqlite3.connect(DB_PATH)
+        conn.row_factory = sqlite3.Row
+        try:
+            return conn.execute("SELECT * FROM reports ORDER BY id").fetchall()
+        except sqlite3.OperationalError:
+            return []
+        finally:
+            conn.close()
 
     # Pages and basic API
 
@@ -293,6 +328,95 @@ class WhoseBioTestCase(unittest.TestCase):
             },
         )
         self.assertEqual(response.status_code, 503)
+
+    # Reports
+
+    def test_report_page_renders(self):
+        page = self.client.get("/report?puzzle=12&from=result")
+        self.assertEqual(page.status_code, 200)
+        self.assertIn(b"Without an email", page.data)
+        self.assertIn(b'name="puzzle" value="12"', page.data)
+        self.assertIn(b'name="from" value="result"', page.data)
+
+    def test_report_is_stored_without_ip(self):
+        response = self.client.post("/report", data=self.report_data())
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(response.headers["Location"].endswith("/report?sent=1"))
+
+        rows = self.report_rows()
+        self.assertEqual(len(rows), 1)
+        row = rows[0]
+        self.assertEqual(row["kind"], "bug")
+        self.assertEqual(row["message"], "The share button does nothing.")
+        self.assertIsNone(row["contact"])
+        self.assertIn('"puzzle": 12', row["context"])
+        self.assertNotIn("ip", row.keys())
+        self.assertNotIn("127.0.0.1", " ".join(str(value) for value in tuple(row)))
+
+    def test_report_keeps_an_optional_email(self):
+        self.client.post(
+            "/report", data=self.report_data(email="player@example.com")
+        )
+        self.assertEqual(self.report_rows()[0]["contact"], "player@example.com")
+
+    def test_report_rejects_bad_input(self):
+        bad = [
+            self.report_data(message=""),
+            self.report_data(kind="nope"),
+            self.report_data(email="not-an-email"),
+            self.report_data(message="x" * 2001),
+        ]
+        for data in bad:
+            with self.subTest(data=data):
+                response = self.client.post("/report", data=data)
+                self.assertEqual(response.status_code, 400)
+        self.assertEqual(self.report_rows(), [])
+
+    def test_report_honeypot_and_fast_submit_are_not_stored(self):
+        honeypot = self.client.post(
+            "/report", data=self.report_data(website="spam")
+        )
+        self.assertEqual(honeypot.status_code, 302)
+
+        too_fast = self.client.post(
+            "/report", data=self.report_data(t=str(int(time.time())))
+        )
+        self.assertEqual(too_fast.status_code, 302)
+
+        self.assertEqual(self.report_rows(), [])
+
+    def test_report_rate_limit(self):
+        for _ in range(3):
+            response = self.client.post("/report", data=self.report_data())
+            self.assertEqual(response.status_code, 302)
+
+        limited = self.client.post("/report", data=self.report_data())
+        self.assertEqual(limited.status_code, 429)
+        self.assertEqual(len(self.report_rows()), 3)
+
+    def test_admin_reports_requires_token(self):
+        unauthorized = self.client.get("/admin/reports")
+        self.assertEqual(unauthorized.status_code, 401)
+        self.assertIn("Basic", unauthorized.headers["WWW-Authenticate"])
+
+        no_token_app = self.make_app(admin_token="")
+        response = no_token_app.test_client().get(
+            "/admin/reports",
+            headers={"Authorization": self.basic_auth("secret")},
+        )
+        self.assertEqual(response.status_code, 401)
+
+    def test_admin_reports_lists_escaped_reports(self):
+        self.client.post(
+            "/report", data=self.report_data(message="<script>alert(1)</script>")
+        )
+        response = self.client.get(
+            "/admin/reports",
+            headers={"Authorization": self.basic_auth("secret")},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b"&lt;script&gt;", response.data)
+        self.assertNotIn(b"<script>alert(1)</script>", response.data)
 
     # Hint helpers
 

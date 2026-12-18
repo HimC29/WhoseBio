@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Reports — WhoseBio</title>
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+  </head>
+  <body>
+    <div class="page">
+      <header class="masthead">
+        <a class="wordmark" href="/">WhoseBio</a>
+        <span class="puzzle-badge">{{ reports|length }} shown</span>
+      </header>
+
+      <main class="stage">
+        <section class="card report-card">
+          <h1 class="report-title">Reports</h1>
+          <p class="report-lede">Newest first, up to 200. Old reports are pruned after 90 days.</p>
+
+          {% if reports %}
+            <div class="admin-list">
+              {% for report in reports %}
+                <article class="admin-item">
+                  <div class="admin-meta">
+                    <span>#{{ report['id'] }}</span>
+                    <span>{{ report['kind'] }}</span>
+                    <span>{{ report['created_at'] }}</span>
+                    <span>{{ report['status'] }}</span>
+                  </div>
+                  <p class="admin-message">{{ report['message'] }}</p>
+                  {% if report['contact'] %}
+                    <p class="admin-contact">Contact: {{ report['contact'] }}</p>
+                  {% endif %}
+                  {% if report['context'] %}
+                    <p class="admin-contact">Context: {{ report['context'] }}</p>
+                  {% endif %}
+                </article>
+              {% endfor %}
+            </div>
+          {% else %}
+            <p class="report-lede">No reports yet.</p>
+          {% endif %}
+        </section>
+      </main>
+    </div>
+  </body>
+</html>

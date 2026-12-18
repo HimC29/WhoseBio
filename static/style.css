@@ -719,6 +719,181 @@ body {
   font-weight: 600;
 }
 
+/* Report page */
+
+.report-card {
+  padding: 26px;
+}
+
+.report-title {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+}
+
+.report-lede {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.report-form {
+  margin-top: 22px;
+  display: grid;
+  gap: 18px;
+}
+
+.report-field {
+  display: grid;
+  gap: 7px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.report-field em {
+  color: var(--muted);
+  font-style: normal;
+  font-weight: 500;
+}
+
+.report-field input,
+.report-field select,
+.report-field textarea {
+  width: 100%;
+  padding: 12px 14px;
+  background: var(--paper);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  font-family: var(--font-ui);
+  font-size: 16px;
+  font-weight: 500;
+  outline: none;
+}
+
+.report-field textarea {
+  min-height: 130px;
+  resize: vertical;
+  line-height: 1.45;
+}
+
+.report-field :focus-visible {
+  outline: 3px solid var(--ultramarine);
+  outline-offset: 2px;
+}
+
+.hint {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.report-form .btn {
+  width: 100%;
+}
+
+.alert {
+  margin-top: 18px;
+  padding: 14px 16px;
+  background: rgba(255, 75, 62, 0.12);
+  border: 2px solid var(--coral);
+  border-radius: 12px;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.alert ul {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+}
+
+.report-note {
+  margin: 20px 0 0;
+  padding-top: 16px;
+  border-top: 2px solid rgba(16, 16, 24, 0.12);
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.hp {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+.report-thanks {
+  margin-top: 16px;
+  display: grid;
+  gap: 16px;
+  justify-items: start;
+}
+
+.report-thanks p {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.45;
+}
+
+.report-link {
+  display: inline-block;
+  margin-top: 6px;
+  color: var(--ultramarine);
+  font-size: 13px;
+  font-weight: 700;
+  text-underline-offset: 3px;
+}
+
+.admin-list {
+  margin-top: 22px;
+  display: grid;
+  gap: 16px;
+}
+
+.admin-item {
+  padding: 16px;
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  box-shadow: 4px 4px 0 var(--ink);
+}
+
+.admin-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.admin-message {
+  margin: 10px 0 0;
+  font-family: var(--font-ui);
+  font-size: 15px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.admin-contact {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
 /* Animations */
 
 @keyframes cardIn {

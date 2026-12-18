@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#3A46E8" />
+    <meta name="description" content="Report a bug or send a suggestion for WhoseBio." />
+    <meta name="robots" content="noindex" />
+    <title>Report a bug or suggest something — WhoseBio</title>
+
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Newsreader:ital,opsz,wght@0,6..72,400;1,6..72,400&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+  </head>
+  <body>
+    <div class="page">
+      <header class="masthead">
+        <a class="wordmark" href="/">WhoseBio</a>
+      </header>
+
+      <main class="stage">
+        <section class="card report-card">
+          {% if sent %}
+            <h1 class="report-title">Thanks, it's in.</h1>
+            <div class="report-thanks">
+              <p>Your report has been saved. If you left an email, we may get back to you.</p>
+              <a class="btn" href="/">Back to the game</a>
+            </div>
+          {% else %}
+            <h1 class="report-title">Report a bug or suggest something</h1>
+            <p class="report-lede">
+              Tell us what broke, what confused you, or what would make the game better.
+            </p>
+
+            {% if errors %}
+              <div class="alert" role="alert">
+                <ul>
+                  {% for message in errors %}<li>{{ message }}</li>{% endfor %}
+                </ul>
+              </div>
+            {% endif %}
+
+            <form method="post" action="{{ url_for('reports.submit_report') }}" class="report-form">
+              <input type="hidden" name="t" value="{{ form_time }}" />
+              <input type="hidden" name="puzzle" value="{{ puzzle }}" />
+              <input type="hidden" name="from" value="{{ source }}" />
+
+              <div class="hp" aria-hidden="true">
+                <label for="website">Website</label>
+                <input id="website" name="website" tabindex="-1" autocomplete="off" />
+              </div>
+
+              <label class="report-field">
+                <span>What is it?</span>
+                <select name="kind" required>
+                  {% for value, label in kinds.items() %}
+                    <option value="{{ value }}" {% if values.get('kind') == value %}selected{% endif %}>{{ label }}</option>
+                  {% endfor %}
+                </select>
+              </label>
+
+              <label class="report-field">
+                <span>Details</span>
+                <textarea
+                  name="message"
+                  rows="6"
+                  maxlength="{{ max_message }}"
+                  required
+                  placeholder="What happened, and what did you expect?"
+                >{{ values.get('message', '') }}</textarea>
+              </label>
+
+              <label class="report-field">
+                <span>Email <em>(optional)</em></span>
+                <input
+                  type="email"
+                  name="email"
+                  maxlength="{{ max_email }}"
+                  value="{{ values.get('email', '') }}"
+                  autocomplete="email"
+                />
+                <small class="hint">
+                  Without an email we can't follow up or ask questions about your report.
+                </small>
+              </label>
+
+              <button class="btn" type="submit">Send report</button>
+            </form>
+
+            <p class="report-note">
+              Reports are stored without your IP address. An email, if you add one,
+              is only used to reply and is deleted with the report after 90 days.
+            </p>
+          {% endif %}
+        </section>
+
+        <footer class="footer">
+          <a class="link" href="/">Back to the game</a>
+        </footer>
+      </main>
+    </div>
+  </body>
+</html>

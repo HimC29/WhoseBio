@@ -8,6 +8,7 @@ from .config import BASE_DIR, Settings
 from .daily import DailyPicker
 from .errors import register_error_handlers
 from .pages import pages_bp
+from .reports import reports_bp
 from .security import register_security_headers
 
 
@@ -27,6 +28,7 @@ def create_app(settings: Settings | None = None) -> Flask:
 
     app.register_blueprint(pages_bp)
     app.register_blueprint(api_bp)
+    app.register_blueprint(reports_bp)
     register_error_handlers(app)
     register_security_headers(app)
     return app
