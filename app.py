@@ -141,15 +141,57 @@ def creators():
 @app.post("/api/guess")
 def guess():
     data = request.get_json(silent=True) or {}
-    # TODO:
-    # 1. Validate puzzle, creator_id, attempt (400 if missing or attempt not 1..MAX_ATTEMPTS)
-    # 2. 404 if puzzle isn't today's puzzle number, or creator_id doesn't exist
-    # 3. correct = (creator_id == today's creator id)
-    # 4. game_over = correct or attempt == MAX_ATTEMPTS
-    # 5. If game_over: include "answer" {"name", "handle", "followers"}
-    #    Else: include "hint" from make_hint(...)
+    if not isinstance(data, dict):
+        return error("body must be a JSON object", 400)
+    puzzle = data.get("puzzle")
+    creator_id = data.get("creator_id")
+    attempt = data.get("attempt")
+
+    # validation
+    if any(not isinstance(x, int) for x in (puzzle, creator_id, attempt)):
+        return error("puzzle, creator_id and attempt must be integers", 400)
+    if not 1 <= attempt <= MAX_ATTEMPTS:
+        return error("attempt out of range", 400)
+
+    if puzzle != puzzle_number():
+        return error("unknown puzzle", 404)
+
+    conn = get_db()
+    guessed = conn.execute(
+        "SELECT id FROM creators WHERE id = ? AND approved = 1", (creator_id,)
+    ).fetchone()
+    conn.close()
+    if guessed is None:
+        return error("unknown creator", 404)
+
+    # work out result
+    answer = get_daily_creator()
+
+    correct = creator_id == answer["id"]
+    game_over = correct or attempt == MAX_ATTEMPTS
+
+    # build response
+    if game_over:
+        return jsonify(
+            {
+                "correct": correct,
+                "game_over": game_over,
+                "answer": {
+                    "name": answer["display_name"],
+                    "handle": answer["handle"],
+                    "followers": answer["follower_count"],
+                },
+            }
+        )
+    else:
+        return jsonify(
+            {
+                "correct": correct,
+                "game_over": game_over,
+                "hint": make_hint(answer, attempt),
+            }
+        )
 
 
 if __name__ == "__main__":
-    print(dict(get_daily_creator()))
     app.run(debug=True)
