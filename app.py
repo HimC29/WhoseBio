@@ -1,5 +1,6 @@
+import os
 import sqlite3
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 from flask import Flask, jsonify, render_template, request
@@ -8,11 +9,34 @@ from werkzeug.exceptions import HTTPException
 app = Flask(__name__)
 
 BASE_DIR = Path(__file__).resolve().parent
-DB_PATH = BASE_DIR / "data" / "whosebio.db"
+DEFAULT_DB_PATH = BASE_DIR / "data" / "whosebio.db"
+DEFAULT_LAUNCH_DATE = date(2026, 1, 1)
+
+
+def _env_db_path():
+    raw = os.environ.get("WHOSEBIO_DB")
+    if not raw:
+        return DEFAULT_DB_PATH
+    return Path(raw).expanduser().resolve()
+
+
+def _env_launch_date():
+    raw = os.environ.get("WHOSEBIO_LAUNCH_DATE")
+    if not raw:
+        return DEFAULT_LAUNCH_DATE
+    try:
+        return date.fromisoformat(raw)
+    except ValueError:
+        raise ValueError(
+            "WHOSEBIO_LAUNCH_DATE must be an ISO date such as 2026-01-01, "
+            f"got {raw!r}"
+        ) from None
+
+
+DB_PATH = _env_db_path()
 MAX_ATTEMPTS = 5
-LAUNCH_DATE = datetime(
-    2026, 1, 1, tzinfo=timezone.utc
-).date()  # TODO: set your real launch date
+# Puzzle #1 falls on this date (UTC). Override with WHOSEBIO_LAUNCH_DATE.
+LAUNCH_DATE = _env_launch_date()
 
 # Hint order: index 0 is shown after wrong attempt 1, and so on.
 HINT_ORDER = ["niche", "follower_range", "first_letter", "verified"]
@@ -174,6 +198,22 @@ def index():
     return render_template("index.html")
 
 
+@app.get("/healthz")
+def healthz():
+    if not Path(DB_PATH).is_file():
+        return jsonify({"ok": False, "error": "database not found"}), 503
+    try:
+        conn = get_db()
+        try:
+            conn.execute("SELECT 1 FROM creators LIMIT 1").fetchone()
+        finally:
+            conn.close()
+    except sqlite3.Error:
+        app.logger.exception("Health check failed")
+        return jsonify({"ok": False, "error": "database unavailable"}), 503
+    return jsonify({"ok": True})
+
+
 @app.get("/api/daily")
 def daily():
     creator = get_daily_creator()
@@ -263,4 +303,4 @@ def guess():
 
 
 if __name__ == "__main__":
-    app.run(debug=True)
+    app.run(debug=True, port=int(os.environ.get("PORT", "5000")))
