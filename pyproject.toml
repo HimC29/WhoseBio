@@ -1,0 +1,13 @@
+# Tooling configuration only. Runtime dependencies live in requirements.txt
+# and the optional scraper dependencies in requirements-scraper.txt.
+
+[tool.ruff]
+target-version = "py311"
+line-length = 88
+exclude = [".venv"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "RET"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

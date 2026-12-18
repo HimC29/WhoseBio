@@ -1,6 +1,6 @@
 import os
 import sqlite3
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 from flask import Flask, jsonify, render_template, request
@@ -69,7 +69,7 @@ def get_db():
 
 
 def puzzle_number():
-    today_utc = datetime.now(timezone.utc).date()
+    today_utc = datetime.now(UTC).date()
     return (today_utc - LAUNCH_DATE).days + 1
 
 
@@ -86,7 +86,7 @@ def get_daily_creator():
     if not has_launched():
         return None
 
-    today = datetime.now(timezone.utc).date().isoformat()
+    today = datetime.now(UTC).date().isoformat()
 
     # Fast path: reuse the cached pick if the database still agrees.
     if _daily_cache["date"] == today and _daily_cache["creator_id"] is not None:
@@ -174,14 +174,13 @@ def get_daily_creator():
 def follower_range(count):
     if count is None:
         return "unknown"
-    if count >= 100000000:  # 100 million
+    if count >= 100_000_000:  # 100 million
         return "100M+"
-    elif count >= 10000000:  # 10 million
+    if count >= 10_000_000:  # 10 million
         return "10M-100M"
-    elif count >= 1000000:  # 1 million
+    if count >= 1_000_000:  # 1 million
         return "1M-10M"
-    else:
-        return "Under 1M"
+    return "Under 1M"
 
 
 def make_hint(creator, attempt):
@@ -304,10 +303,12 @@ def daily():
 @app.get("/api/creators")
 def creators():
     conn = get_db()
-    rows = conn.execute(
-        "SELECT id, display_name, aliases FROM creators WHERE approved = 1"
-    ).fetchall()
-    conn.close()
+    try:
+        rows = conn.execute(
+            "SELECT id, display_name, aliases FROM creators WHERE approved = 1"
+        ).fetchall()
+    finally:
+        conn.close()
 
     result = []
     for row in rows:
@@ -328,10 +329,14 @@ def guess():
     attempt = data.get("attempt")
 
     # validation
-    if any(not isinstance(x, int) for x in (puzzle, creator_id, attempt)):
+    values = (puzzle, creator_id, attempt)
+    if any(isinstance(x, bool) or not isinstance(x, int) for x in values):
         return error("puzzle, creator_id and attempt must be integers", 400)
     if not 1 <= attempt <= MAX_ATTEMPTS:
         return error("attempt out of range", 400)
+
+    if not has_launched():
+        return error("no puzzle available", 503)
 
     if puzzle != puzzle_number():
         return error("unknown puzzle", 404)
@@ -365,15 +370,16 @@ def guess():
                 },
             }
         )
-    else:
-        return jsonify(
-            {
-                "correct": correct,
-                "game_over": game_over,
-                "hint": make_hint(answer, attempt),
-            }
-        )
+
+    return jsonify(
+        {
+            "correct": correct,
+            "game_over": game_over,
+            "hint": make_hint(answer, attempt),
+        }
+    )
 
 
 if __name__ == "__main__":
-    app.run(debug=True, port=int(os.environ.get("PORT", "5000")))
+    debug = os.environ.get("WHOSEBIO_DEBUG") == "1"
+    app.run(debug=debug, port=int(os.environ.get("PORT", "5000")))

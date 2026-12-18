@@ -182,7 +182,19 @@
     }
   }
 
+  function ensurePips(count) {
+    if (el.attempts.querySelectorAll(".pip").length === count) return;
+    const pips = [];
+    for (let i = 0; i < count; i += 1) {
+      const pip = document.createElement("span");
+      pip.className = "pip";
+      pips.push(pip);
+    }
+    el.attempts.replaceChildren(...pips);
+  }
+
   function renderAttempts() {
+    ensurePips(state.maxAttempts);
     const used = usedAttempts();
     const pips = el.attempts.querySelectorAll(".pip");
 
@@ -563,7 +575,9 @@
         state.result.correct && i === used - 1 ? "\u{1F7E9}" : "\u{1F7E5}"
       );
     }
-    const tail = state.result.correct ? `got it in ${used}` : "X/5";
+    const tail = state.result.correct
+      ? `got it in ${used}`
+      : `X/${state.maxAttempts}`;
 
     return `WhoseBio #${state.puzzle} ${marks.join("")} ${tail}`;
   }

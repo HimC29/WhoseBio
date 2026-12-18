@@ -26,6 +26,7 @@ All settings are read from the environment at startup.
 | `WEB_CONCURRENCY`             | `2`                         | Gunicorn worker processes                           |
 | `WHOSEBIO_LOG_LEVEL`          | `info`                      | Gunicorn log level                                  |
 | `WHOSEBIO_FORWARDED_ALLOW_IPS`| `127.0.0.1`                 | Addresses allowed to send `X-Forwarded-*` headers   |
+| `WHOSEBIO_DEBUG`             | unset                       | Set to `1` to enable Flask debug mode in the dev server |
 | `PORT`                        | `5000`                      | Dev server only (`python app.py`); ignored by gunicorn |
 
 If `WHOSEBIO_LAUNCH_DATE` is not a valid ISO date the app fails at startup.

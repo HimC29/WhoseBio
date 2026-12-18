@@ -303,7 +303,8 @@ def scrape_one(page, handle, attempts=2):
         try:
             page.goto(url, wait_until="domcontentloaded", timeout=30000)
             page.wait_for_function(
-                "() => document.getElementById('__UNIVERSAL_DATA_FOR_REHYDRATION__') !== null",
+                "() => document.getElementById("
+                "'__UNIVERSAL_DATA_FOR_REHYDRATION__') !== null",
                 timeout=15000,
             )
             data = page.evaluate(PROFILE_JS)
@@ -627,10 +628,13 @@ def main(argv=None):
                                 added += 1
                                 state = "added (pending)"
                                 added_rows.append((profile, has_wiki, flags))
+                            verified_label = (
+                                "verified" if profile["verified"] else "unverified"
+                            )
                             print(
                                 f"{prefix}: {state} - {profile['display_name']} "
                                 f"({format_followers(profile['follower_count'])}, "
-                                f"{'verified' if profile['verified'] else 'unverified'})"
+                                f"{verified_label})"
                                 + (f" [flags: {'; '.join(flags)}]" if flags else ""),
                                 flush=True,
                             )

@@ -1,8 +1,17 @@
 __pycache__/
+*.py[cod]
 .venv/
 venv/
 
+# Local data: hand-picked profiles and any SQLite database files.
 data/hand_picked_data.txt
 *.db
+*.db-journal
+*.db-wal
+*.db-shm
 
-.ruff_cache
+# Tooling and local environment.
+.ruff_cache/
+.pytest_cache/
+.env
+.DS_Store

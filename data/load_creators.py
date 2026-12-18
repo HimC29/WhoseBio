@@ -33,7 +33,8 @@ CREATE TABLE IF NOT EXISTS creators (
 
 UPSERT = """
 INSERT INTO creators
-    (handle, platform, display_name, bio, follower_count, verified, niche, aliases, scraped_at)
+    (handle, platform, display_name, bio, follower_count, verified, niche,
+     aliases, scraped_at)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT (handle, platform) DO UPDATE SET
     display_name   = excluded.display_name,
