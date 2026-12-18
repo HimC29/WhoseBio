@@ -135,11 +135,17 @@ Keep gunicorn bound to `127.0.0.1` and let the proxy own ports 80/443.
 Example nginx site:
 
 ```nginx
+# Optional: limit requests per IP in the http {} block.
+# limit_req_zone $binary_remote_addr zone=whosebio:10m rate=5r/s;
+
 server {
     listen 80;
     server_name whosebio.example.com;
 
     location / {
+        # Optional: apply the zone above to all requests.
+        # limit_req zone=whosebio burst=20 nodelay;
+
         proxy_pass http://127.0.0.1:8000;
         proxy_set_header Host $host;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
@@ -148,6 +154,13 @@ server {
     }
 }
 ```
+
+The app already sends security headers (CSP, `X-Content-Type-Options`,
+`X-Frame-Options`, referrer and permissions policies, plus HSTS over HTTPS).
+For rate limiting, use nginx's `limit_req` as shown rather than adding an
+in-process limiter: it is shared across workers and protects the proxy itself.
+For a small game, 5 requests/second per IP with a short burst is generous for
+people and restrictive for scripts.
 
 Then enable TLS, for example:
 
