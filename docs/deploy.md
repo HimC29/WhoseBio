@@ -1,108 +1,77 @@
 # Deploying WhoseBio
 
-The app is a Flask server with a SQLite database. In production it runs under
-gunicorn on localhost, behind a reverse proxy that terminates HTTPS.
+WhoseBio is a Flask app with a SQLite database. In production it runs under
+gunicorn on localhost and is published through a **Cloudflare Tunnel** — no
+open inbound ports, no nginx, no certbot.
 
 ```
-browser ──HTTPS──▶ nginx/Caddy ──HTTP──▶ gunicorn (127.0.0.1:8000) ──▶ SQLite file
+browser ──HTTPS──▶ Cloudflare ──tunnel──▶ cloudflared ──HTTP──▶ gunicorn (127.0.0.1:8002) ──▶ SQLite
 ```
 
-## Requirements
+Examples use `whosebio.himc29.dev` and port `8002`; substitute your own. You
+need Python 3.11+, a Cloudflare domain with an existing tunnel, and a
+persistent disk for the database.
 
-- Python 3.11+ (tested on 3.14)
-- A reverse proxy with TLS (nginx or Caddy)
-- A persistent disk for the SQLite database
-
-## Configuration
-
-All settings are read from the environment at startup.
-
-| Variable                      | Default                     | Notes                                              |
-| ----------------------------- | --------------------------- | -------------------------------------------------- |
-| `WHOSEBIO_DB`                 | `data/whosebio.db` in repo  | Use an absolute path on a persistent disk           |
-| `WHOSEBIO_LAUNCH_DATE`        | `2026-12-18`                | UTC date for puzzle #1, `YYYY-MM-DD`                |
-| `WHOSEBIO_SITE_URL`           | request origin              | Public `https://` origin for preview and canonical URLs |
-| `WHOSEBIO_BIND`               | `127.0.0.1:8000`            | Gunicorn listen address                             |
-| `WEB_CONCURRENCY`             | `2`                         | Gunicorn worker processes                           |
-| `WHOSEBIO_LOG_LEVEL`          | `info`                      | Gunicorn log level                                  |
-| `WHOSEBIO_FORWARDED_ALLOW_IPS`| `127.0.0.1`                 | Addresses allowed to send `X-Forwarded-*` headers   |
-| `WHOSEBIO_DEBUG`             | unset                       | Set to `1` to enable Flask debug mode in the dev server |
-| `PORT`                        | `5000`                      | Dev server only (`python app.py`); ignored by gunicorn |
-
-If `WHOSEBIO_LAUNCH_DATE` is not a valid ISO date the app fails at startup.
-
-## 1. Install
+## 1. Install the app
 
 ```bash
 sudo useradd --system --home /opt/whosebio --shell /usr/sbin/nologin whosebio
 sudo mkdir -p /opt/whosebio
-# copy or clone the repo into /opt/whosebio
+sudo chown "$USER":"$USER" /opt/whosebio
+git clone <repo-url> /opt/whosebio
 cd /opt/whosebio
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
+sudo chmod -R a+rX /opt/whosebio   # the service user only needs read access
 ```
 
-## 2. Create the database on persistent storage
-
-The database is gitignored and must be created on the server. It holds the
-creator rows and `used_on`, which records which creator ran on which day.
-Keep it on a persistent disk outside the deploy directory so a deploy cannot
-wipe it.
+## 2. Create the database
 
 ```bash
 sudo install -d -o whosebio -g whosebio /var/lib/whosebio
-cd /opt/whosebio/data
 sudo -u whosebio /opt/whosebio/.venv/bin/python \
-  load_creators.py creators.csv /var/lib/whosebio/whosebio.db
+  /opt/whosebio/data/load_creators.py \
+  /opt/whosebio/data/creators.csv \
+  /var/lib/whosebio/whosebio.db
 ```
 
-The service user needs **write** access to the directory, not just the file:
-SQLite creates a journal next to the database while writing. Re-running the
-loader is safe and preserves `approved` and `used_on`. It prints roster
-warnings when the content is too thin; see [content.md](content.md).
+Keep the database outside the repo so a deploy cannot wipe it. The directory
+must be writable by `whosebio` (SQLite creates a journal next to the file).
+Re-running the loader preserves `approved` and `used_on`, and warns when the
+roster is thin (see [content.md](content.md)).
 
 ## 3. Environment file
 
-Create `/etc/whosebio.env`, owned by root with mode `640`:
+`/etc/whosebio.env`:
 
 ```ini
 WHOSEBIO_DB=/var/lib/whosebio/whosebio.db
-WHOSEBIO_LAUNCH_DATE=2026-12-18
-WHOSEBIO_SITE_URL=https://whosebio.example.com
-WHOSEBIO_BIND=127.0.0.1:8000
+WHOSEBIO_SITE_URL=https://whosebio.himc29.dev
+WHOSEBIO_LAUNCH_DATE=2026-12-19
+WHOSEBIO_BIND=127.0.0.1:8002
 WEB_CONCURRENCY=2
 WHOSEBIO_LOG_LEVEL=info
 ```
 
-Set `WHOSEBIO_LAUNCH_DATE` to the UTC date you first go live so that day is
-puzzle #1. If you change it later, day-to-day numbering shifts. Before that
-date the site shows a pre-launch message and does not pick a creator, so it
-is safe to open early.
-
-Set `WHOSEBIO_SITE_URL` to the public HTTPS origin (no trailing slash). It is
-used to build the canonical link and absolute Open Graph/Twitter image URLs
-so link previews work. After deploying, check the page source for absolute
-`og:image` and `twitter:image` URLs and confirm the favicon is reachable at
-`/favicon.ico` and `/static/favicon-48x48.png`; Google Search picks up the
-title, description, and favicon from these HTML links on its next crawl.
-
-## 4. Run with gunicorn
-
-Test from the repo root first:
-
 ```bash
-set -a; . /etc/whosebio.env; set +a
-.venv/bin/gunicorn -c gunicorn.conf.py app:app
-curl -fsS http://127.0.0.1:8000/healthz
-# {"ok":true}
+sudo chown root:root /etc/whosebio.env
+sudo chmod 640 /etc/whosebio.env
 ```
 
-`/healthz` returns `200 {"ok": true}` when the database is present and
-readable, and `503 {"ok": false, "error": ...}` otherwise.
+- `WHOSEBIO_LAUNCH_DATE`: UTC date of puzzle #1. Before it the site shows a
+  pre-launch message and picks no creator, so it is safe to open early.
+- `WHOSEBIO_SITE_URL`: public HTTPS origin, no trailing slash; used for
+  canonical and absolute Open Graph/Twitter URLs.
+- `WHOSEBIO_BIND`: must match the tunnel's `service` port. Pick a free one:
+  `sudo ss -ltnp | grep ':8002'`.
+- `WHOSEBIO_FORWARDED_ALLOW_IPS` defaults to `127.0.0.1`, trusting forwarded
+  headers only from the local tunnel.
 
-### systemd unit
+The app fails at startup if `WHOSEBIO_LAUNCH_DATE` is not a valid ISO date.
 
-Save as `/etc/systemd/system/whosebio.service`:
+## 4. Run with gunicorn and systemd
+
+`/etc/systemd/system/whosebio.service`:
 
 ```ini
 [Unit]
@@ -125,62 +94,60 @@ WantedBy=multi-user.target
 ```bash
 sudo systemctl daemon-reload
 sudo systemctl enable --now whosebio
-sudo systemctl status whosebio
+sudo systemctl status whosebio --no-pager
+curl -fsS http://127.0.0.1:8002/healthz
 ```
 
-Several workers are safe: the daily pick is serialised in one SQLite
-transaction, so every worker and every concurrent first request agrees on
-today's creator.
+`/healthz` returns `200 {"ok": true}` when the database is readable, and
+`503 {"ok": false, "error": ...}` otherwise. Multiple workers are safe: the
+daily pick is one SQLite transaction.
 
-## 5. Reverse proxy and HTTPS
+## 5. Public HTTPS with Cloudflare Tunnel
 
-Keep gunicorn bound to `127.0.0.1` and let the proxy own ports 80/443.
-Example nginx site:
+If the tunnel already serves other sites, add a rule to
+`/etc/cloudflared/config.yml`:
 
-```nginx
-# Optional: limit requests per IP in the http {} block.
-# limit_req_zone $binary_remote_addr zone=whosebio:10m rate=5r/s;
-
-server {
-    listen 80;
-    server_name whosebio.example.com;
-
-    location / {
-        # Optional: apply the zone above to all requests.
-        # limit_req zone=whosebio burst=20 nodelay;
-
-        proxy_pass http://127.0.0.1:8000;
-        proxy_set_header Host $host;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
-        client_max_body_size 16k;
-    }
-}
+```yaml
+tunnel: <TUNNEL_ID>
+credentials-file: /etc/cloudflared/<TUNNEL_ID>.json
+ingress:
+  - hostname: whosebio.himc29.dev
+    service: http://127.0.0.1:8002
+  # ... other hostnames ...
+  - service: http_status:404
 ```
 
-The app already sends security headers (CSP, `X-Content-Type-Options`,
-`X-Frame-Options`, referrer and permissions policies, plus HSTS over HTTPS).
-For rate limiting, use nginx's `limit_req` as shown rather than adding an
-in-process limiter: it is shared across workers and protects the proxy itself.
-For a small game, 5 requests/second per IP with a short burst is generous for
-people and restrictive for scripts.
-
-Then enable TLS, for example:
+The final `http_status:404` rule must stay last.
 
 ```bash
-sudo certbot --nginx -d whosebio.example.com
+sudo cloudflared tunnel ingress validate
+sudo systemctl restart cloudflared
 ```
+
+Then add the DNS record in the Cloudflare dashboard (**DNS → Records**):
+
+| Type  | Name       | Content                        | Proxy   |
+| ----- | ---------- | ------------------------------ | ------- |
+| CNAME | `whosebio` | `<TUNNEL_ID>.cfargotunnel.com`  | Proxied |
+
+The dashboard is simpler than `cloudflared tunnel route dns`, which needs the
+`cert.pem` from `cloudflared tunnel login`.
 
 Check from outside:
 
 ```bash
-curl -fsS https://whosebio.example.com/healthz
+curl -fsS https://whosebio.himc29.dev/healthz
 ```
+
+Cloudflare terminates HTTPS; the app already sends CSP and the other security
+headers (HSTS over HTTPS). For rate limiting, use a Cloudflare WAF rate-limiting
+rule (e.g. 10 requests per 10 seconds per IP on `/api/*`) instead of an
+in-process limiter.
 
 ## 6. Backups
 
-The SQLite file is the only server-side state. Back it up with SQLite's
-online backup command (safe while the app is running):
+The SQLite file is the only server-side state. SQLite's online backup is safe
+while the app runs:
 
 ```bash
 sudo install -d /var/backups/whosebio
@@ -188,36 +155,36 @@ sqlite3 /var/lib/whosebio/whosebio.db \
   ".backup '/var/backups/whosebio/whosebio-$(date +%F).db'"
 ```
 
-Daily cron example (note the escaped `\%F` inside crontab):
+Daily cron (note the escaped `\%F`):
 
 ```cron
 0 3 * * * sqlite3 /var/lib/whosebio/whosebio.db ".backup '/var/backups/whosebio/whosebio-$(date +\%F).db'" && find /var/backups/whosebio -name '*.db' -mtime +30 -delete
 ```
 
-Test a restore before you need it: copy a backup to a scratch path, set
-`WHOSEBIO_DB` to it, and request `/api/daily`.
-
 ## 7. Deploying updates
 
 ```bash
-# 1. Back up the database first (see above).
-# 2. Update code and dependencies.
+sqlite3 /var/lib/whosebio/whosebio.db \
+  ".backup '/var/backups/whosebio/pre-deploy.db'"
 cd /opt/whosebio
 git pull
 .venv/bin/pip install -r requirements.txt
-# 3. Restart and verify.
 sudo systemctl restart whosebio
-curl -fsS http://127.0.0.1:8000/healthz
+curl -fsS http://127.0.0.1:8002/healthz
+curl -fsS https://whosebio.himc29.dev/healthz
 ```
 
-If the new code changes the database schema, take a backup before the restart
-and apply the migration while the service is stopped.
+For a schema change, apply the migration while the service is stopped, after
+the backup.
 
 ## Troubleshooting
 
-| Symptom                          | Check                                                        |
-| -------------------------------- | ------------------------------------------------------------ |
-| `/healthz` returns 503           | `WHOSEBIO_DB` path exists and is readable by `whosebio`      |
-| Service exits at startup         | `journalctl -u whosebio -n 50`; check env file and launch date |
-| 502 from the proxy               | `systemctl status whosebio`; is gunicorn on `WHOSEBIO_BIND`? |
-| Today's puzzle changes on reload | Database must be persistent and not re-created on deploy     |
+| Symptom                          | Check                                                              |
+| -------------------------------- | ------------------------------------------------------------------ |
+| `/healthz` returns 503           | `WHOSEBIO_DB` exists and is readable by `whosebio`                 |
+| Service exits at startup         | `journalctl -u whosebio -n 50`; check env file and launch date      |
+| Connection refused on localhost  | `systemctl status whosebio`; is gunicorn on `WHOSEBIO_BIND`?        |
+| Cloudflare 502 / 1033            | `systemctl status cloudflared`; ingress hostname and service port   |
+| Domain does not resolve          | CNAME exists in the right zone, proxied (orange cloud)              |
+| "Address already in use"         | `sudo ss -ltnp \| grep ':8002'`; pick a free port, update env + tunnel |
+| Today's puzzle changes on reload | Database must be persistent and not re-created on deploy            |
