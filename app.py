@@ -1,11 +1,14 @@
 import sqlite3
 from datetime import datetime, timezone
+from pathlib import Path
 
 from flask import Flask, jsonify, render_template, request
+from werkzeug.exceptions import HTTPException
 
 app = Flask(__name__)
 
-DB_PATH = "data/whosebio.db"
+BASE_DIR = Path(__file__).resolve().parent
+DB_PATH = BASE_DIR / "data" / "whosebio.db"
 MAX_ATTEMPTS = 5
 LAUNCH_DATE = datetime(
     2026, 1, 1, tzinfo=timezone.utc
@@ -14,7 +17,7 @@ LAUNCH_DATE = datetime(
 # Hint order: index 0 is shown after wrong attempt 1, and so on.
 HINT_ORDER = ["niche", "follower_range", "first_letter", "verified"]
 
-# Cache for today's puzzle so we don't hit the database on every request.
+# Per-process cache of today's pick so requests avoid the write path.
 _daily_cache = {"date": None, "creator_id": None}
 
 
@@ -22,8 +25,9 @@ _daily_cache = {"date": None, "creator_id": None}
 
 
 def get_db():
-    conn = sqlite3.connect(DB_PATH)
+    conn = sqlite3.connect(DB_PATH, timeout=10)
     conn.row_factory = sqlite3.Row  # rows behave like dicts
+    conn.isolation_level = None  # explicit transactions only
     return conn
 
 
@@ -36,44 +40,84 @@ def puzzle_number():
 
 
 def get_daily_creator():
+    """Return today's creator, picking one atomically on first request.
+
+    Returns None when there is no approved creator at all.
+    """
     today = datetime.now(timezone.utc).date().isoformat()
+
+    # Fast path: reuse the cached pick if the database still agrees.
+    if _daily_cache["date"] == today and _daily_cache["creator_id"] is not None:
+        conn = get_db()
+        try:
+            row = conn.execute(
+                "SELECT * FROM creators WHERE id = ? AND used_on = ?",
+                (_daily_cache["creator_id"], today),
+            ).fetchone()
+        finally:
+            conn.close()
+        if row is not None:
+            return row
+        # Cache is stale; fall through and select again.
+        _daily_cache["date"] = None
+        _daily_cache["creator_id"] = None
+
     conn = get_db()
+    try:
+        # Serialise the pick so concurrent first requests cannot choose
+        # different creators for the same day.
+        conn.execute("BEGIN IMMEDIATE")
 
-    # if already picked today and cached, just fetch that creator.
-    if _daily_cache["date"] == today:
         row = conn.execute(
-            "SELECT * FROM creators WHERE id = ?", (_daily_cache["creator_id"],)
+            "SELECT * FROM creators WHERE used_on = ? ORDER BY id LIMIT 1",
+            (today,),
         ).fetchone()
-        conn.close()
-        return row
 
-    # if no cache, check if theres any choosen creators for today yet
-    row = conn.execute("SELECT * FROM creators WHERE used_on = ?", (today,)).fetchone()
-
-    # if have not been choosen
-    if row is None:
-        pick_sql = (
-            "SELECT * FROM creators "
-            "WHERE approved = 1 AND used_on IS NULL "
-            "ORDER BY RANDOM() LIMIT 1"
-        )
-        row = conn.execute(pick_sql).fetchone()
-
-        # if everyone has been choosen before
         if row is None:
-            conn.execute("UPDATE creators SET used_on = NULL WHERE approved = 1")
+            pick_sql = (
+                "SELECT * FROM creators "
+                "WHERE approved = 1 AND used_on IS NULL "
+                "ORDER BY RANDOM() LIMIT 1"
+            )
             row = conn.execute(pick_sql).fetchone()
 
-        conn.execute("UPDATE creators SET used_on = ? WHERE id = ?", (today, row["id"]))
+            # If everyone approved has been used before, start a new cycle.
+            if row is None:
+                conn.execute("UPDATE creators SET used_on = NULL WHERE approved = 1")
+                row = conn.execute(pick_sql).fetchone()
+
+            if row is None:
+                conn.rollback()
+                return None
+
+            conn.execute(
+                "UPDATE creators SET used_on = ? WHERE id = ?", (today, row["id"])
+            )
+            row = conn.execute(
+                "SELECT * FROM creators WHERE id = ?", (row["id"],)
+            ).fetchone()
+        else:
+            # Repair duplicate picks for today left by older versions.
+            conn.execute(
+                "UPDATE creators SET used_on = NULL WHERE used_on = ? AND id != ?",
+                (today, row["id"]),
+            )
+
         conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
 
     _daily_cache["date"] = today
     _daily_cache["creator_id"] = row["id"]
-    conn.close()
     return row
 
 
 def follower_range(count):
+    if count is None:
+        return "unknown"
     if count >= 100000000:  # 100 million
         return "100M+"
     elif count >= 10000000:  # 10 million
@@ -91,11 +135,12 @@ def make_hint(creator, attempt):
     value = ""
     match hint_type:
         case "niche":
-            value = creator["niche"]
+            value = creator["niche"] or "unknown"
         case "follower_range":
             value = follower_range(creator["follower_count"])
         case "first_letter":
-            value = creator["display_name"][0].upper()
+            name = (creator["display_name"] or "").strip()
+            value = name[0].upper() if name else "?"
         case "verified":
             value = bool(creator["verified"])
 
@@ -104,6 +149,21 @@ def make_hint(creator, attempt):
 
 def error(message, status):
     return jsonify({"error": message}), status
+
+
+@app.errorhandler(HTTPException)
+def handle_http_error(exc):
+    if request.path.startswith("/api/"):
+        return jsonify({"error": exc.description}), exc.code
+    return exc
+
+
+@app.errorhandler(Exception)
+def handle_unexpected_error(exc):
+    app.logger.exception("Unhandled error on %s", request.path)
+    if request.path.startswith("/api/"):
+        return jsonify({"error": "internal server error"}), 500
+    return "Internal server error", 500
 
 
 # Routes
@@ -117,6 +177,8 @@ def index():
 @app.get("/api/daily")
 def daily():
     creator = get_daily_creator()
+    if creator is None:
+        return error("no puzzle available", 503)
     return jsonify(
         {
             "puzzle": puzzle_number(),
@@ -171,6 +233,8 @@ def guess():
 
     # work out result
     answer = get_daily_creator()
+    if answer is None:
+        return error("no puzzle available", 503)
 
     correct = creator_id == answer["id"]
     game_over = correct or attempt == MAX_ATTEMPTS

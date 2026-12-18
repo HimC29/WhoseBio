@@ -7,7 +7,7 @@ A daily guessing game: the player sees a creator's bio and tries to guess whose 
 1. **Guesses are sent by creator ID.** Players pick a name from the autocomplete, so the server never has to match free-text spellings. Aliases are only used to search the guess box.
 2. **The server keeps no player state.** There are no accounts or sessions. The client sends the puzzle number and attempt number, and keeps its own progress in the browser (local storage).
 3. **The answer is revealed only when the game ends** (a correct guess, or the last attempt used).
-4. **The daily creator is chosen on the first request each day.** The server picks a random approved creator with an empty `used_on`, saves today's date in `used_on`, and keeps it in memory for the rest of the day. Adding creators later never changes past or future days.
+4. **The daily creator is chosen on the first request each day.** Inside one transaction the server picks a random approved creator with an empty `used_on`, saves today's date in `used_on`, and keeps it in memory for the rest of the day. Concurrent first requests wait for that transaction and get the same creator. Adding creators later never changes past or future days.
 
 ## Constants
 
@@ -126,6 +126,8 @@ Errors return JSON: `{ "error": "message" }`
 | ------ | ---------------------------------------------------------------------------------- |
 | 400    | Missing or invalid fields, or `attempt` outside 1 to 5                             |
 | 404    | Unknown `puzzle` (including a puzzle number in the future) or unknown `creator_id` |
+| 500    | Unexpected server error                                                            |
+| 503    | No approved creator is available for today's puzzle                                |
 
 ---
 
