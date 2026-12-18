@@ -127,10 +127,6 @@ body {
   animation: cardIn 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.1) both;
 }
 
-.card.is-nudging {
-  animation: nudge 0.24s ease-out;
-}
-
 .profile-head {
   display: flex;
   align-items: center;
@@ -727,19 +723,6 @@ body {
   to {
     opacity: 1;
     transform: none;
-  }
-}
-
-@keyframes nudge {
-  0%,
-  100% {
-    transform: translateX(0);
-  }
-  25% {
-    transform: translateX(-4px);
-  }
-  75% {
-    transform: translateX(4px);
   }
 }
 

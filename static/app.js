@@ -55,7 +55,6 @@
   };
 
   let copyTimer = null;
-  let nudgeTimer = null;
 
   // Helpers
 
@@ -465,17 +464,6 @@
 
   // Game
 
-  function nudge() {
-    if (reduceMotion.matches) return;
-    el.card.classList.remove("is-nudging");
-    void el.card.offsetWidth;
-    el.card.classList.add("is-nudging");
-    clearTimeout(nudgeTimer);
-    nudgeTimer = window.setTimeout(() => {
-      el.card.classList.remove("is-nudging");
-    }, 320);
-  }
-
   function setBusy(busy) {
     state.busy = busy;
     el.form.setAttribute("aria-busy", busy ? "true" : "false");
@@ -497,6 +485,7 @@
 
     setBusy(true);
     const attempt = state.wrong + 1;
+    let refocus = false;
 
     try {
       const data = await requestJSON("/api/guess", {
@@ -521,11 +510,10 @@
         persist();
         render();
         setStatus(statusForState());
-        nudge();
         el.input.value = "";
         state.selected = null;
         closeList();
-        el.input.focus();
+        refocus = true;
       }
     } catch (error) {
       if (error.status === 404) {
@@ -536,6 +524,7 @@
       }
     } finally {
       setBusy(false);
+      if (refocus && !state.result && !state.closed) el.input.focus();
     }
   }
 
