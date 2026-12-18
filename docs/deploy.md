@@ -20,7 +20,7 @@ All settings are read from the environment at startup.
 | Variable                      | Default                     | Notes                                              |
 | ----------------------------- | --------------------------- | -------------------------------------------------- |
 | `WHOSEBIO_DB`                 | `data/whosebio.db` in repo  | Use an absolute path on a persistent disk           |
-| `WHOSEBIO_LAUNCH_DATE`        | `2026-01-01`                | UTC date for puzzle #1, `YYYY-MM-DD`                |
+| `WHOSEBIO_LAUNCH_DATE`        | `2026-12-18`                | UTC date for puzzle #1, `YYYY-MM-DD`                |
 | `WHOSEBIO_BIND`               | `127.0.0.1:8000`            | Gunicorn listen address                             |
 | `WEB_CONCURRENCY`             | `2`                         | Gunicorn worker processes                           |
 | `WHOSEBIO_LOG_LEVEL`          | `info`                      | Gunicorn log level                                  |
@@ -56,7 +56,8 @@ sudo -u whosebio /opt/whosebio/.venv/bin/python \
 
 The service user needs **write** access to the directory, not just the file:
 SQLite creates a journal next to the database while writing. Re-running the
-loader is safe and preserves `approved` and `used_on`.
+loader is safe and preserves `approved` and `used_on`. It prints roster
+warnings when the content is too thin; see [content.md](content.md).
 
 ## 3. Environment file
 
@@ -64,11 +65,14 @@ Create `/etc/whosebio.env`, owned by root with mode `640`:
 
 ```ini
 WHOSEBIO_DB=/var/lib/whosebio/whosebio.db
-WHOSEBIO_LAUNCH_DATE=2026-01-01
+WHOSEBIO_LAUNCH_DATE=2026-12-18
 WHOSEBIO_BIND=127.0.0.1:8000
 WEB_CONCURRENCY=2
 WHOSEBIO_LOG_LEVEL=info
 ```
+
+Set `WHOSEBIO_LAUNCH_DATE` to the UTC date you first go live so that day is
+puzzle #1. If you change it later, day-to-day numbering shifts.
 
 ## 4. Run with gunicorn
 

@@ -10,7 +10,7 @@ app = Flask(__name__)
 
 BASE_DIR = Path(__file__).resolve().parent
 DEFAULT_DB_PATH = BASE_DIR / "data" / "whosebio.db"
-DEFAULT_LAUNCH_DATE = date(2026, 1, 1)
+DEFAULT_LAUNCH_DATE = date(2026, 12, 18)  # puzzle #1
 
 
 def _env_db_path():
@@ -28,7 +28,7 @@ def _env_launch_date():
         return date.fromisoformat(raw)
     except ValueError:
         raise ValueError(
-            "WHOSEBIO_LAUNCH_DATE must be an ISO date such as 2026-01-01, "
+            "WHOSEBIO_LAUNCH_DATE must be an ISO date such as 2026-12-18, "
             f"got {raw!r}"
         ) from None
 
@@ -106,9 +106,23 @@ def get_daily_creator():
             row = conn.execute(pick_sql).fetchone()
 
             # If everyone approved has been used before, start a new cycle.
+            # Skip the most recently used creator when there is anyone else.
             if row is None:
+                previous = conn.execute(
+                    "SELECT id FROM creators "
+                    "WHERE approved = 1 AND used_on IS NOT NULL "
+                    "ORDER BY used_on DESC, id DESC LIMIT 1"
+                ).fetchone()
                 conn.execute("UPDATE creators SET used_on = NULL WHERE approved = 1")
-                row = conn.execute(pick_sql).fetchone()
+                if previous is not None:
+                    row = conn.execute(
+                        "SELECT * FROM creators "
+                        "WHERE approved = 1 AND used_on IS NULL AND id != ? "
+                        "ORDER BY RANDOM() LIMIT 1",
+                        (previous["id"],),
+                    ).fetchone()
+                if row is None:
+                    row = conn.execute(pick_sql).fetchone()
 
             if row is None:
                 conn.rollback()

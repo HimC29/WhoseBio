@@ -7,14 +7,14 @@ A daily guessing game: the player sees a creator's bio and tries to guess whose 
 1. **Guesses are sent by creator ID.** Players pick a name from the autocomplete, so the server never has to match free-text spellings. Aliases are only used to search the guess box.
 2. **The server keeps no player state.** There are no accounts or sessions. The client sends the puzzle number and attempt number, and keeps its own progress in the browser (local storage).
 3. **The answer is revealed only when the game ends** (a correct guess, or the last attempt used).
-4. **The daily creator is chosen on the first request each day.** Inside one transaction the server picks a random approved creator with an empty `used_on`, saves today's date in `used_on`, and keeps it in memory for the rest of the day. Concurrent first requests wait for that transaction and get the same creator. Adding creators later never changes past or future days.
+4. **The daily creator is chosen on the first request each day.** Inside one transaction the server picks a random approved creator with an empty `used_on`, saves today's date in `used_on`, and keeps it in memory for the rest of the day. Concurrent first requests wait for that transaction and get the same creator. When every approved creator has been used, a new cycle starts and the most recently used creator is skipped when possible. Adding creators later never changes past or future days.
 
 ## Constants
 
 | Name         | Value                       |
 | ------------ | --------------------------- |
-| Max attempts | 5                           |
-| Launch date  | TBD (puzzle #1 is this day) |
+| Max attempts | 5                                         |
+| Launch date  | 2026-12-18 UTC, overridable with `WHOSEBIO_LAUNCH_DATE` |
 
 Puzzle number = days since the launch date + 1.
 
