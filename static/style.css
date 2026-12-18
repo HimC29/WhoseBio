@@ -213,6 +213,12 @@ body {
   line-height: 1;
 }
 
+.verified.is-unverified {
+  background: transparent;
+  color: var(--muted);
+  border-color: var(--muted);
+}
+
 /* Redaction bars: widths are fixed, never based on the real answer. */
 
 .redact {

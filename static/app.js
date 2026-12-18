@@ -163,7 +163,18 @@
     }
 
     const verified = hintOf("verified");
-    el.verified.hidden = !(verified && verified.value === true);
+    if (!verified) {
+      el.verified.hidden = true;
+    } else {
+      const isVerified = verified.value === true;
+      el.verified.hidden = false;
+      el.verified.textContent = isVerified ? "✓" : "✕";
+      el.verified.className = isVerified ? "verified" : "verified is-unverified";
+      el.verified.setAttribute(
+        "aria-label",
+        isVerified ? "Verified account" : "Not verified"
+      );
+    }
 
     if (result && result.answer) {
       el.avatar.classList.add("is-revealed");
