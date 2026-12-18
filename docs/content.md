@@ -56,9 +56,62 @@ After loading it prints a roster summary and warns when:
 Data changes apply on the next request; you do not need to restart the server.
 Today's creator stays the same once picked.
 
+## Scraping candidates
+
+`data/scrape_tiktok.py` helps find mainstream creators and fill the DB without
+typing profiles by hand. It uses Playwright to read public TikTok profiles.
+
+```bash
+.venv/bin/pip install -r requirements-scraper.txt
+.venv/bin/playwright install chromium
+```
+
+### Add candidates
+
+- Add handles to `data/candidates.txt` (one per line, `@` and profile URLs work).
+- Or use `--discover` to pull Wikipedia's list of most-followed TikTok accounts,
+  skipping brand accounts.
+
+### Scrape and review
+
+```bash
+.venv/bin/python data/scrape_tiktok.py --discover --limit 5   # small trial
+.venv/bin/python data/scrape_tiktok.py --discover             # full run
+.venv/bin/python data/scrape_tiktok.py --review
+```
+
+Profiles are requested slowly with a delay and retries. New creators are
+inserted with **`approved = 0`** so they stay hidden until reviewed. Existing
+creators only have profile fields refreshed; `approved`, `used_on`, `niche`,
+and `aliases` are never changed.
+
+Quality rules and review flags:
+
+- skips private accounts, empty bios, and accounts under 1M followers unless
+  they have a Wikipedia page;
+- flags accounts under 10M without a Wikipedia page, unverified accounts,
+  and bios that mention the creator's name or handle;
+- leaves `niche` and `aliases` for you to fill in during review.
+
+Approve a reviewed creator with SQLite:
+
+```bash
+sqlite3 data/whosebio.db "UPDATE creators SET niche = 'comedy', aliases = 'Real Name', approved = 1 WHERE handle = 'handle';"
+```
+
+### Sync back to CSV
+
+The scraper writes directly to the DB. Before seeding a fresh production DB,
+export the approved creators back to the CSV:
+
+```bash
+.venv/bin/python data/scrape_tiktok.py --export-csv data/creators.csv
+.venv/bin/python data/load_creators.py data/creators.csv data/whosebio.db
+```
+
 ## Approving creators
 
-New rows default to `approved = 1`. To hide one, without deleting their
+New CSV rows default to `approved = 1`. To hide one, without deleting their
 history:
 
 ```bash

@@ -1,0 +1,7 @@
+# One TikTok handle per line. Prefix with # to comment out a line.
+# Handles may include @ or a full tiktok.com/@handle URL.
+# Run:
+#   .venv/bin/python data/scrape_tiktok.py
+#   .venv/bin/python data/scrape_tiktok.py --discover
+#
+# Add new candidates below:

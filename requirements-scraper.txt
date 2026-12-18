@@ -1,0 +1,4 @@
+# Optional data-prep dependency (not needed to run the site).
+# Install with: pip install -r requirements-scraper.txt
+# Then fetch the browser if needed: playwright install chromium
+playwright==1.66.1
