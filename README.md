@@ -1,65 +1,73 @@
 # WhoseBio
 
-A daily guessing game: you see one creator's TikTok bio and get five guesses to
-work out whose it is. Every miss uncovers another piece of the profile (niche,
-follower range, first letter, verified), and a new puzzle lands every day.
+![Platform](https://img.shields.io/badge/Platform-Web-lightgrey)
+![Built with Flask](https://img.shields.io/badge/Built%20with-Flask-black)
+![License](https://img.shields.io/badge/License-MIT-green)
 
-Flask + SQLite on the server, plain HTML/CSS/JS in the browser, no accounts and
-no server-side player state.
+A daily TikTok bio guessing game — one bio a day, five guesses, and every miss uncovers a little more of the profile.
 
-## Quick start
+<p align="center">
+  <img src="static/og-image.png" alt="WhoseBio — one TikTok bio a day, five guesses, whose is it?" width="70%" />
+</p>
+
+## Play
+
+Play it at **[whosebio.himc29.dev](https://whosebio.himc29.dev)**. Free, no account, works in any modern browser. A new puzzle lands every day at 00:00 UTC.
+
+## How to play
+
+1. Read today's bio.
+2. Type a creator's name and pick them from the list.
+3. You get five guesses.
+4. Every miss reveals another part of the profile: niche, follower range, first letter, then whether they're verified.
+5. Copy your result at the end and share it without spoiling the answer.
+
+## Features
+
+- **One puzzle a day** — the same bio for everyone, chosen once per day and never repeated until the roster has been through a full cycle.
+- **Five guesses, four hints** — each wrong guess uncovers something new, so a close call still feels like progress.
+- **Forgiving autocomplete** — matches display names, aliases, and real names, ignoring accents and capitalisation.
+- **Progress that sticks** — your game is saved in the browser, so a refresh mid-round picks up where you left off.
+- **Spoiler-free sharing** — the copied result is just the puzzle number and an emoji grid.
+- **No sign-up, no tracking** — no accounts, no cookies, no server-side player state. Just the daily puzzle.
+
+## Under the hood
+
+Flask and SQLite on the server, plain HTML/CSS/JS in the browser.
+
+| Folder                | What's in it                                                              |
+| --------------------- | ------------------------------------------------------------------------- |
+| `app.py`              | The Flask app: daily creator pick, hints, guess API, security headers      |
+| `templates/` + `static/` | The single-page game UI, styles, icons, and social preview             |
+| `data/`               | Creator roster (CSV), loader, optional TikTok scraper, local SQLite DB     |
+| `docs/`               | API, content, and deployment notes                                         |
+| `tests/`              | API and daily-pick tests                                                   |
+
+## Run locally
 
 ```bash
+git clone https://github.com/HimC29/WhoseBio
+cd WhoseBio
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
-
-# Create the local database from the checked-in roster.
 .venv/bin/python data/load_creators.py data/creators.csv data/whosebio.db
-
-# Run the dev server on http://127.0.0.1:5000
 .venv/bin/python app.py
 ```
 
-The app reads its settings from the environment; see the
-[deployment guide](docs/deploy.md) for the full list.
+Then open <http://127.0.0.1:5000>.
 
-## Project layout
-
-| Path                   | What it is                                                       |
-| ---------------------- | ---------------------------------------------------------------- |
-| `app.py`               | Flask app: daily pick, hints, guess API, security headers         |
-| `templates/index.html` | Single page shell                                                |
-| `static/`              | `app.js`, `style.css`, icons and social preview image            |
-| `data/`                | Creator roster (CSV), loader, TikTok scraper, local SQLite DB     |
-| `docs/`                | [API](docs/api.md), [content](docs/content.md), [deploy](docs/deploy.md) |
-| `tests/`               | Unit and API tests                                               |
-
-## Development
-
-```bash
-# Tests (stdlib unittest; pytest also works if installed)
-.venv/bin/python -m unittest discover -s tests -v
-
-# Lint (config lives in pyproject.toml)
-.venv/bin/ruff check .
-
-# Run with Flask's debug reloader
-WHOSEBIO_DEBUG=1 .venv/bin/python app.py
-```
-
-The optional TikTok scraper needs Playwright:
-
-```bash
-.venv/bin/pip install -r requirements-scraper.txt
-.venv/bin/playwright install chromium
-```
+Checks: `.venv/bin/ruff check .` and `.venv/bin/python -m unittest discover -s tests -v`.
 
 ## Docs
 
-- [API reference](docs/api.md) - endpoints, request/response shapes, hints
-- [Creator content](docs/content.md) - CSV format, loading, scraping, approval
-- [Deploying](docs/deploy.md) - gunicorn, systemd, nginx, backups
+Deployment, configuration, and backups: [docs/deploy.md](docs/deploy.md). The API is described in [docs/api.md](docs/api.md), and adding or approving creators in [docs/content.md](docs/content.md).
+
+## Disclaimer
+
+This is an independent, fan-made game. It is not affiliated with, endorsed by, or connected to TikTok, ByteDance, or any creator featured in it. Bios are public profile text, shown only so players can recognise who they belong to, and all names and trademarks belong to their owners. If you're a creator and want your profile removed, open an issue.
 
 ## License
 
-[MIT](LICENSE)
+MIT
+
+Bug reports and suggestions welcome — open an issue.
